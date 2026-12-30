@@ -440,6 +440,7 @@ async function api(req, res, url) {
     }
   }
   if (backups.busy && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !url.pathname.startsWith('/api/admin/operations/')) return json(res, 503, { error: '正在创建或验证备份，请稍后重试' });
+  if (await openclawApi(req, res, url)) return;
   if (await aiApi(req, res, url)) return;
   if (await genshinLab(req, res, url)) return;
   if (await operationsApi(req, res, url)) return;
@@ -1293,6 +1294,7 @@ const scheduler = new JobScheduler({ state, save, model: assistantModel, audit: 
   backup: { ready: () => true, run: async () => { const result = await backups.create({ source: 'auto', retention: state.settings.backupRetention }); return { summary: `备份已恢复验证，${result.fileCount} 个文件` }; } },
   review: { ready: () => Boolean(assistantKey && state.settings.assistantEnabled && state.users.some(user => user.active && user.role === 'admin')), run: async ({ manual, user }) => performMaintenanceReview(manual && user || state.users.find(user => user.active && user.role === 'admin'), manual ? 'manual' : 'auto') }
 } });
+const openclawApi = require('./lib/openclaw-api').createOpenClawApi({requireUser,body,json,appendAudit,state,save});
 const aiApi = createAiApi({ state, save, requireUser, allowed, body, json });
 const genshinLab = require('./lib/genshin-lab').createGenshinLab({ directory: dataDir, state, save, requireUser, body, json, key: assistantKey, model: assistantModel });
 const operationsApi = createOperationsApi({ state, save, json, body, requireUser, cookies, verifyPassword, hashPassword, appendAudit, scheduler, backups, closeSession: session => {
